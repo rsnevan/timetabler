@@ -52,7 +52,7 @@ st.image("docs/images/TimetablerLogo_transparent.png", width=260)
 
 st.header("1. Availability files")
 uploaded = st.file_uploader(
-    "Upload one .xlsx per employee, in the Nevan.xlsx template format",
+    "Upload one availability .xlsx per employee",
     type="xlsx", accept_multiple_files=True,
 )
 
