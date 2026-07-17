@@ -45,7 +45,8 @@ to the left, and each cell one of `Available` / `Unavailable` / `Class`
 
 ## Deployment
 
-Deployed via [Streamlit Community Cloud](https://streamlit.io/cloud),
+Live at **[nrtimetabler.streamlit.app](https://nrtimetabler.streamlit.app)**,
+deployed via [Streamlit Community Cloud](https://streamlit.io/cloud),
 connected to this repo — `app.py` as the entry point, `requirements.txt`
 for dependencies. No Docker or separate backend needed.
 
