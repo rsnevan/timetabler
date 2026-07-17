@@ -22,9 +22,29 @@ from gk_scheduler import (
     ScheduleConfig, solve_schedule, write_timetable, force_exact_hours,
     relax_exclusivity, exclusive_pairs, enable_station_d,
 )
+from components.timetable_grid import timetable_grid
 
-st.set_page_config(page_title="GKIT Scheduler", layout="wide")
-st.title("GKIT Lab Scheduler")
+# Muted palette derived from the Timetabler and University of Pretoria brand
+# marks -- cycled by alphabetical employee order, same approach write_timetable
+# uses for the downloaded workbook, just a different (on-screen) color set.
+EMPLOYEE_PALETTE = [
+    "#4a72a0", "#8fae55", "#b6535d", "#b3915f",
+    "#7d8fa6", "#8a7ab0", "#5fa693", "#a67c52",
+]
+
+st.set_page_config(page_title="Timetabler", layout="wide", page_icon="docs/images/TimetablerLogo.png")
+
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap');
+    .tt-mono, .tt-mono * { font-family: 'JetBrains Mono', ui-monospace, monospace !important; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.image("docs/images/TimetablerLogo_transparent.png", width=260)
 
 # --------------------------------------------------------------------------
 # 1. Upload availability files
@@ -120,14 +140,18 @@ for i, name in enumerate(sorted(employees)):
 st.subheader("Manual pins (optional)")
 st.caption("Force a person into a block of time in one row, e.g. Monday 10:30-15:30 station A -- "
            "covers every slot in that range, no need for one row per hour. "
+           "Set 'Day to' past 'Day from' to repeat the same block across a range of days "
+           "(e.g. Monday to Friday) instead of adding one row per day -- leave it blank to "
+           "pin just the one day. "
            "Check 'Only this block' if that person should NOT work anywhere else that day, "
            "even if they're available elsewhere -- leave it unchecked to let them also pick "
            "up other slots that day alongside the pin.")
 pins_df = st.data_editor(
-    pd.DataFrame(columns=["Day", "Start", "End", "Station", "Employee", "Only this block"]),
+    pd.DataFrame(columns=["Day from", "Day to", "Start", "End", "Station", "Employee", "Only this block"]),
     num_rows="dynamic",
     column_config={
-        "Day": st.column_config.SelectboxColumn(options=DAYS),
+        "Day from": st.column_config.SelectboxColumn(options=DAYS),
+        "Day to": st.column_config.SelectboxColumn(options=DAYS, help="Leave blank to pin only 'Day from'"),
         "Start": st.column_config.SelectboxColumn(options=[s.start for s in (slots or [])]),
         "End": st.column_config.SelectboxColumn(options=[s.end for s in (slots or [])]),
         "Station": st.column_config.TextColumn(),
@@ -154,10 +178,22 @@ def min_staff_per_slot(day, slot):
 
 
 manual_pins = []
+pin_problems = []
 for _, row in pins_df.iterrows():
-    if row.get("Day") and row.get("Start") and row.get("End") and row.get("Station") and row.get("Employee"):
-        manual_pins.append((row["Day"], row["Start"], row["End"], row["Station"], row["Employee"],
+    day_from = row.get("Day from")
+    if not (day_from and row.get("Start") and row.get("End") and row.get("Station") and row.get("Employee")):
+        continue
+    day_to = row.get("Day to") or day_from
+    i_from, i_to = DAYS.index(day_from), DAYS.index(day_to)
+    if i_to < i_from:
+        pin_problems.append(f"{row['Employee']} {day_from}-{day_to}: 'Day to' is before 'Day from'.")
+        continue
+    for day in DAYS[i_from:i_to + 1]:
+        manual_pins.append((day, row["Start"], row["End"], row["Station"], row["Employee"],
                              bool(row.get("Only this block", False))))
+
+if pin_problems:
+    st.error("Some pins couldn't be used:\n" + "\n".join(pin_problems))
 
 # --------------------------------------------------------------------------
 # 3. Solve (with case-by-case deviation prompts)
@@ -321,20 +357,24 @@ if st.session_state.solved:
             st.subheader("Timetable")
             stations_by_day = {day: sorted(set(s for slot in slots for s in config.stations_required(day, slot))) for day in DAYS}
             all_stations = sorted(set(s for v in stations_by_day.values() for s in v)) or ["A"]
-            columns = pd.MultiIndex.from_tuples(
-                [(day, s) for day in DAYS for s in all_stations]
-            )
-            grid = pd.DataFrame(index=[s.label for s in slots], columns=columns)
+            cells = {}
             for day in DAYS:
                 for slot in slots:
                     required = set(config.stations_required(day, slot))
                     for s in all_stations:
-                        if s not in required:
-                            grid.loc[slot.label, (day, s)] = "-"
-                        else:
-                            who = assignment.get((day, slot.index, s))
-                            grid.loc[slot.label, (day, s)] = who or "#"
-            st.dataframe(grid, use_container_width=True)
+                        key = f"{day}|{slot.index}|{s}"
+                        cells[key] = "-" if s not in required else assignment.get((day, slot.index, s))
+            employee_colors = {
+                name: EMPLOYEE_PALETTE[i % len(EMPLOYEE_PALETTE)]
+                for i, name in enumerate(sorted(hours))
+            }
+            timetable_grid(
+                days=DAYS,
+                stations=all_stations,
+                slot_labels=[s.label for s in slots],
+                cells=cells,
+                employee_colors=employee_colors,
+            )
 
             with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
                 write_timetable(tmp.name, slots, assignment, unfilled, hours, config, deviations,

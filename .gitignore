@@ -1,6 +1,7 @@
 __pycache__
 .claude
 CLAUDE.md
+DESIGN.md
 
 # generated schedule output, not source
 *.xlsx
@@ -10,3 +11,11 @@ demo_availability/
 
 # local Streamlit secrets (API keys, etc.) if ever added
 .streamlit/secrets.toml
+
+# custom component's JS deps -- the built output (frontend/dist) IS committed,
+# npm install output is not
+components/*/frontend/node_modules/
+
+# third-party institutional branding (University of Pretoria crest) -- not
+# Timetabler's own IP, deliberately not part of the product
+docs/images/uplogo.jpg
