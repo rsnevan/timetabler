@@ -1,0 +1,12 @@
+__pycache__
+.claude
+CLAUDE.md
+
+# generated schedule output, not source
+*.xlsx
+
+# real employee availability data -- never belongs in the repo
+demo_availability/
+
+# local Streamlit secrets (API keys, etc.) if ever added
+.streamlit/secrets.toml
