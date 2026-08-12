@@ -2,18 +2,19 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Streamlit } from "streamlit-component-lib";
 
-const BORDER = "#2a2d33";
-const HEADER_BG = "#1f2227";
-const UNFILLED_BG = "#3a2226";
-const UNFILLED_TEXT = "#d98d95";
-const CLOSED_TEXT = "#5a5f66";
+const BORDER = "#E1E4EA";
+const HEADER_BG = "#F1F3F5";
+const INK = "#1B2430";
+const UNFILLED_BG = "#FBEEE2";
+const UNFILLED_TEXT = "#B5651D";
+const UNFILLED_BORDER = "#E8C29B";
+const CLOSED_TEXT = "#B7BEC7";
+const LABEL_MUTED = "#6B7280";
 
-function textColorFor(hex) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.55 ? "#16181c" : "#fafaf9";
+/** Employee fill (tint) is the color at low alpha over white -- keeps the cell
+ * scannable without the block reading as an alarm/terminal highlight. */
+function tint(hex, alpha = "1A") {
+  return `${hex}${alpha}`;
 }
 
 function TimetableGrid() {
@@ -42,34 +43,41 @@ function TimetableGrid() {
     <div
       ref={containerRef}
       style={{
-        fontFamily: "system-ui, sans-serif",
-        color: "#fafaf9",
+        fontFamily: "'Inter', system-ui, sans-serif",
+        color: INK,
         overflowX: "auto",
+        border: `1px solid ${BORDER}`,
+        borderRadius: "10px",
       }}
     >
-      <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "0.85rem" }}>
+      <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "0.83rem" }}>
         <thead>
           <tr>
             <th
               rowSpan={2}
               style={{
                 background: HEADER_BG,
-                border: `1px solid ${BORDER}`,
-                padding: "6px 10px",
+                borderBottom: `1px solid ${BORDER}`,
+                borderRight: `1px solid ${BORDER}`,
+                padding: "8px 12px",
                 position: "sticky",
                 left: 0,
                 zIndex: 2,
+                borderTopLeftRadius: "9px",
               }}
             />
-            {days.map((day) => (
+            {days.map((day, i) => (
               <th
                 key={day}
                 colSpan={stations.length}
                 style={{
                   background: HEADER_BG,
-                  border: `1px solid ${BORDER}`,
-                  padding: "6px 10px",
+                  borderBottom: `1px solid ${BORDER}`,
+                  borderLeft: i === 0 ? "none" : `1px solid ${BORDER}`,
+                  padding: "8px 10px",
+                  fontFamily: "'Space Grotesk', 'Inter', sans-serif",
                   fontWeight: 600,
+                  fontSize: "0.86rem",
                 }}
               >
                 {day}
@@ -83,11 +91,12 @@ function TimetableGrid() {
                   key={day + station}
                   style={{
                     background: HEADER_BG,
-                    border: `1px solid ${BORDER}`,
+                    borderBottom: `1px solid ${BORDER}`,
                     padding: "4px 8px",
-                    fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+                    fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
                     fontWeight: 500,
-                    color: "#90959c",
+                    fontSize: "0.75rem",
+                    color: LABEL_MUTED,
                   }}
                 >
                   {station}
@@ -102,9 +111,12 @@ function TimetableGrid() {
               <td
                 style={{
                   background: HEADER_BG,
-                  border: `1px solid ${BORDER}`,
-                  padding: "6px 10px",
-                  fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+                  borderRight: `1px solid ${BORDER}`,
+                  borderBottom: `1px solid ${BORDER}`,
+                  padding: "6px 12px",
+                  fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+                  fontSize: "0.78rem",
+                  color: LABEL_MUTED,
                   whiteSpace: "nowrap",
                   position: "sticky",
                   left: 0,
@@ -117,7 +129,9 @@ function TimetableGrid() {
                   const value = cells[`${day}|${slotIdx}|${station}`];
                   let content = "";
                   let bg = "transparent";
-                  let color = "#fafaf9";
+                  let color = INK;
+                  let borderLeft = "none";
+                  let fontWeight = 400;
 
                   if (value === "-") {
                     content = "·";
@@ -126,23 +140,29 @@ function TimetableGrid() {
                     content = "open";
                     bg = UNFILLED_BG;
                     color = UNFILLED_TEXT;
+                    borderLeft = `2px solid ${UNFILLED_BORDER}`;
+                    fontWeight = 500;
                   } else {
+                    const employeeColor = employee_colors[value] || "#3D5A80";
                     content = value;
-                    bg = employee_colors[value] || "#4a72a0";
-                    color = textColorFor(bg);
+                    bg = tint(employeeColor);
+                    color = employeeColor;
+                    borderLeft = `2px solid ${employeeColor}`;
+                    fontWeight = 600;
                   }
 
                   return (
                     <td
                       key={day + station}
                       style={{
-                        border: `1px solid ${BORDER}`,
+                        borderBottom: `1px solid ${BORDER}`,
+                        borderRight: `1px solid ${BORDER}`,
+                        borderLeft,
                         padding: "6px 8px",
                         textAlign: "center",
                         background: bg,
                         color,
-                        fontWeight: value && value !== "-" ? 600 : 400,
-                        borderRadius: bg !== "transparent" ? 4 : 0,
+                        fontWeight,
                       }}
                     >
                       {content}

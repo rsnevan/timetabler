@@ -498,8 +498,8 @@ def exclusive_pairs(config: ScheduleConfig) -> set:
 # --------------------------------------------------------------------------
 
 _PALETTE = [
-    "FF002060", "FFF06730", "FF7030A0", "FF00B0F0", "FF00B050",
-    "FFC00000", "FFFFC000", "FF7F6000", "FF548235", "FF203864",
+    "FF3D5A80", "FF6B8F4E", "FFA6484B", "FFB08642", "FF5C6B7A",
+    "FF7A6BA6", "FF3E8577", "FF9C6B3E", "FF4B6C6F", "FF8A5A6B",
 ]
 
 
