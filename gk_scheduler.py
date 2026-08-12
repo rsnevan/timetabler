@@ -77,21 +77,34 @@ def parse_availability_file(path: str, sheet_name: str | None = None) -> tuple[s
 
     ws = wb[sheet_name] if sheet_name else wb[wb.sheetnames[0]]
 
-    # Day header row: find the row containing "Monday"
+    # Day header row: find the row containing "Monday". Matched loosely --
+    # case-insensitive and as a whole word within the cell (so "Monday",
+    # "Monday:", "Monday (Week 1)" all count, not just an exact "Monday"
+    # cell) -- since it just has to mention the day, not look like a
+    # formatted header -- and searched over a generous number of rows in
+    # case a title/instructions block pushes it down.
+    def _day_in_cell(value, day: str) -> bool:
+        if value is None:
+            return False
+        return re.search(rf"\b{day}\b", str(value), re.IGNORECASE) is not None
+
     day_row = None
-    for row in ws.iter_rows(min_row=1, max_row=10):
-        values = [c.value for c in row]
-        if "Monday" in values:
+    for row in ws.iter_rows(min_row=1, max_row=30):
+        if any(_day_in_cell(c.value, "Monday") for c in row):
             day_row = row[0].row
             break
     if day_row is None:
         raise ValueError(f"{path}: could not find a 'Monday' header row in sheet {ws.title!r}")
 
-    # Map day name -> column index
+    # Map day name -> column index (same loose, whole-word matching as
+    # above). A cell mentioning more than one day (e.g. "Monday-Friday")
+    # is ambiguous as a single day's column, so it's skipped rather than
+    # guessed at.
     day_cols = {}
     for cell in ws[day_row]:
-        if cell.value in DAYS:
-            day_cols[cell.value] = cell.column
+        matches = [d for d in DAYS if _day_in_cell(cell.value, d)]
+        if len(matches) == 1:
+            day_cols[matches[0]] = cell.column
 
     # Time slot labels live in column B (one to the left of the first day column, typically)
     time_col = min(day_cols.values()) - 1
